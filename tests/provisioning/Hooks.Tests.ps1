@@ -422,3 +422,16 @@ Describe 'shared-deploy-lab.ps1' {
     }
 }
 }
+
+Describe 'lab05-data-helpers.ps1' {
+    BeforeAll { . (Join-Path $script:Automation 'lab05-data-helpers.ps1') }
+
+    It 'builds the Azure SQL connection string from SqlClient keywords' {
+        $connection = [System.Data.SqlClient.SqlConnectionStringBuilder]::new(
+            (New-LabSqlConnectionString -Server 'sql-dbai-x.database.windows.net' -Database 'checkoutdb'))
+        $connection['Data Source'] | Should -Be 'tcp:sql-dbai-x.database.windows.net,1433'
+        $connection['Initial Catalog'] | Should -Be 'checkoutdb'
+        $connection['Encrypt'] | Should -BeTrue
+        $connection['TrustServerCertificate'] | Should -BeFalse
+    }
+}

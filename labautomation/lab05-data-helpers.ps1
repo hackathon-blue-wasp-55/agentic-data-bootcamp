@@ -56,6 +56,20 @@ function Split-LabTsqlBatch {
     @($Text -split '(?im)^[ \t]*GO[ \t]*\r?$' | Where-Object { $_.Trim() })
 }
 
+function New-LabSqlConnectionString {
+    param([Parameter(Mandatory)][string]$Server, [Parameter(Mandatory)][string]$Database)
+    # PowerShell treats a connection string builder as a dictionary: $builder.DataSource = ... would add the
+    # unknown keyword 'DataSource' and throw. Set each value by its SqlClient keyword instead.
+    $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new()
+    $builder['Data Source'] = "tcp:$Server,1433"
+    $builder['Initial Catalog'] = $Database
+    $builder['Encrypt'] = $true
+    $builder['TrustServerCertificate'] = $false
+    $builder['Connect Timeout'] = 60
+    $builder['Application Name'] = 'agentic-data-bootcamp'
+    return $builder.ConnectionString
+}
+
 function Open-LabSqlConnection {
     param(
         [Parameter(Mandatory)][string]$Server,
@@ -65,16 +79,10 @@ function Open-LabSqlConnection {
     if (-not ('System.Data.SqlClient.SqlConnection' -as [type])) {
         throw 'System.Data.SqlClient is not available in this PowerShell. Run the hook with PowerShell 7.'
     }
-    $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new()
-    $builder.DataSource = "tcp:$Server,1433"
-    $builder.InitialCatalog = $Database
-    $builder.Encrypt = $true
-    $builder.TrustServerCertificate = $false
-    $builder.ConnectTimeout = 60
-    $builder.ApplicationName = 'agentic-data-bootcamp'
+    $connectionString = New-LabSqlConnectionString -Server $Server -Database $Database
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSeconds)
     while ($true) {
-        $connection = [System.Data.SqlClient.SqlConnection]::new($builder.ConnectionString)
+        $connection = [System.Data.SqlClient.SqlConnection]::new($connectionString)
         $connection.AccessToken = Get-LabResourceToken -ResourceUrl $Lab05SqlResource
         try {
             $connection.Open()
